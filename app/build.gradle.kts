@@ -8,6 +8,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
     // The google-services plugin is applied conditionally at the bottom of this file — only
     // when app/google-services.json is present — so the build works without it and activates
     // automatically once you add your Firebase config.
@@ -108,6 +109,13 @@ android {
             excludes += "/META-INF/*.kotlin_module"
         }
     }
+}
+
+// Room schema export — the Room Gradle plugin writes a JSON schema per DB version to this
+// directory at compile time (PdfDatabase has exportSchema = true). Commit these files so future
+// schema changes can be diffed and migration tests can validate against historical versions.
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 dependencies {
