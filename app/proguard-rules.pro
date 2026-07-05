@@ -6,6 +6,10 @@
 -keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.AnnotationsKt
 
+# Keep all Serializable classes and their serializers
+-keep @kotlinx.serialization.Serializable class * {
+    public static final kotlinx.serialization.KSerializer serializer();
+}
 -keepclassmembers class kotlinx.serialization.json.** {
     *** Companion;
 }
@@ -19,8 +23,10 @@
 -keepclassmembers class ** {
     @kotlinx.serialization.SerialName <fields>;
 }
+
+# Preserve the Companion object and its serializer() method
 -keepclassmembers class **$Companion {
-    kotlinx.serialization.KSerializer serializer(...);
+    public kotlinx.serialization.KSerializer serializer();
 }
 -if @kotlinx.serialization.Serializable class **
 -keepclassmembers class <1> {
@@ -66,6 +72,13 @@
 -keep class com.google.mlkit.** { *; }
 -keep class com.google.android.gms.internal.mlkit_** { *; }
 -dontwarn com.google.mlkit.**
+
+# --- Crashlytics: readable, deobfuscated stack traces with line numbers ---
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+
+# Keep custom exception class names so crash reports show the real type
+-keep public class * extends java.lang.Exception
 
 # Remove logging in release
 -assumenosideeffects class android.util.Log {

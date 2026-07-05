@@ -9,6 +9,7 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+    alias(libs.plugins.firebase.crashlytics)
     // The google-services plugin is applied conditionally at the bottom of this file — only
     // when app/google-services.json is present — so the build works without it and activates
     // automatically once you add your Firebase config.
@@ -194,14 +195,11 @@ dependencies {
     // implementation(libs.play.services.ads)
     implementation(libs.billing.ktx)
 
-    // Firebase Analytics (BoM-managed). Compiles/runs without google-services.json;
-    // FirebaseAnalyticsTracker falls back to Logcat until the config is present.
-    // NOTE: Crashlytics is intentionally NOT included — its SDK requires the Crashlytics Gradle
-    // plugin (build-ID generation) or FirebaseInitProvider crashes at startup. Add both the
-    // firebase-crashlytics dependency AND apply("com.google.firebase.crashlytics") together if
-    // you want crash reporting later.
+    // Firebase Analytics & Crashlytics (BoM-managed). Compiles/runs without google-services.json;
+    // Both services fall back to no-ops until the config is present.
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.analytics)
+    implementation(libs.firebase.crashlytics)
 
     // Testing
     testImplementation(libs.junit)
