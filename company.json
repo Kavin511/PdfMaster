@@ -1,0 +1,49 @@
+{
+  "bucket": "pubsite_prod_5245167820164346873",
+  "feedback": "the in-app feedback option or the support email on our Play listing",
+  "listing_auto_from": "2027-01-12",
+  "name": "PDF Editor",
+  "package": "com.pdfmaster.app",
+  "facts": "From our current Play listing (only claim what it says):\nPDF Master is the only PDF app you'll ever need. 📄 Scan, edit, sign, annotate, merge, split, compress and protect your documents — all from one fast, beautifully simple app. No account. No sign-up. Just open and go.\n\nWhether you're a student marking up lecture notes, a professional signing contracts, or just trying to shrink a file small enough to email, PDF Master does it in seconds.\n\n✍️ EDIT LIKE A PRO Add, replace and restyle text directly inside any PDF. Insert images, rotate and delete pages, and rearrange your document exactly how you want it — without flattening your file into a blurry image.\n\n📷 SCAN ANYTHING Turn your phone into a pocket scanner. Capture documents, receipts and whiteboards with automatic edge detection and crisp, clean output. Save straight to PDF.\n\n🖊️ SIGN & FILL FORMS Create your signature once, then drop it on any contract, invoice or agreement. Fill in interactive PDF forms and save them — no printing, no scanning.\n\n🖍️ ANNOTATE EVERYTHING Highlight, underline, strikethrough, draw freehand, add sticky notes, shapes, arrows and stamps (Approved, Confidential, Draft and more). Mark up documents and save your notes right into the PDF.\n\n🔀 MERGE & SPLIT Combine multiple PDFs into one, or pull out exactly the pages you need. Reorder, duplicate and delete pages with a simple drag.\n\n🗜️ COMPRESS & CONVERT Shrink huge PDFs down to email-friendly sizes while keeping them sharp. Convert your photos into a single polished PDF in one tap.\n\n🔒 PROTECT & UNLOCK Lock sensitive documents with a password, or remove passwords from files you own. Permanently redact confidential text so it can never be recovered.\n\n🔍 OCR & EXPORT Extract text from scanned pages with smart text recognition, then export your PDF to editable Word or plain text.\n\n📁 STAY ORGANIZED Browse all your files, jump back into recent documents, and star your favorites. Search, sort and switch between grid and list views instantly.\n\n— WHY PDF MASTER — ✓ All-in-one: every PDF tool in a single app ✓ Private by design: no account, no cloud upload required ✓ Fast and lightweight ✓ Clean, modern, easy-to-use interface ✓ Keeps your text sharp — never rasterizes your pages\n\n⭐ PDF MASTER PRO Unlock the full suite — text editing, signatures, OCR, annotation, redaction, form filling, Office export, unlimited merge/split/compress, and an ad-free, watermark-free experience.\n\nDownload PDF Master today and take control of every document in your pocket.",
+  "signoff": "– PDF Editor team",
+  "listing_lang": "en-GB",
+  "brand_query": "pdf editor scan sign [US]",
+  "rank_queries": [
+    [
+      "pdf editor",
+      "US",
+      "en"
+    ],
+    [
+      "pdf editor",
+      "IN",
+      "en"
+    ],
+    [
+      "pdf scanner",
+      "US",
+      "en"
+    ],
+    [
+      "sign pdf",
+      "US",
+      "en"
+    ],
+    [
+      "pdf editor scan sign",
+      "US",
+      "en"
+    ]
+  ],
+  "banned_words": [
+    "legally binding",
+    "adobe"
+  ],
+  "competitors": [
+    "adobe acrobat",
+    "camscanner",
+    "xodo"
+  ],
+  "goals": "Grow installs and paying users honestly; keep crash <0.5%, ANR <0.24%.",
+  "site": null
+}

@@ -1,0 +1,31 @@
+name: Company
+
+on:
+  schedule:
+    - cron: '30 2 * * *'   # 08:00 IST
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Also run now: page, listing or strategy (blank = normal day)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency: company
+
+jobs:
+  shift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Kavin511/agentic-company@main
+        with:
+          play-key: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          gemini-key: ${{ secrets.GEMINI_API_KEY }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          healthcheck-url: ${{ secrets.HEALTHCHECK_URL }}
+          force: ${{ github.event.inputs.force }}
