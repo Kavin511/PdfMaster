@@ -25,7 +25,8 @@ pdfboxAndroid = "2.0.27.0"
 mupdf = "1.28.0"  # 1.27.0+ ships 16KB-page-aligned native libs (.so); required for Android 15+
 
 # Firebase & Ads
-firebaseBom = "33.7.0"
+# 34.x is required for the firebase-ai (Firebase AI Logic) artifact and current App Check providers.
+firebaseBom = "34.18.0"
 playServicesAds = "23.6.0"
 billingKtx = "7.1.1"
 
@@ -97,8 +98,14 @@ mupdf-fitz = { group = "com.artifex.mupdf", name = "fitz", version.ref = "mupdf"
 
 # Firebase
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
-firebase-analytics = { group = "com.google.firebase", name = "firebase-analytics-ktx" }
-firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics-ktx" }
+# The Kotlin extensions merged into the main artifacts in BoM 34.x; the -ktx redirects were removed.
+firebase-analytics = { group = "com.google.firebase", name = "firebase-analytics" }
+firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics" }
+# Firebase AI Logic (Gemini via the free Gemini Developer API) — powers Chat/Summarize/Translate.
+firebase-ai = { group = "com.google.firebase", name = "firebase-ai" }
+# App Check guards the Gemini endpoint against key/quota abuse; mandatory for AI Logic in production.
+firebase-appcheck-playintegrity = { group = "com.google.firebase", name = "firebase-appcheck-playintegrity" }
+firebase-appcheck-debug = { group = "com.google.firebase", name = "firebase-appcheck-debug" }
 
 # Ads & Billing
 play-services-ads = { group = "com.google.android.gms", name = "play-services-ads", version.ref = "playServicesAds" }

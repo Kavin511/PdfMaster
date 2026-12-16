@@ -49,6 +49,7 @@ fun ViewerScreen(
     onNavigateToPageManager: (String) -> Unit,
     onNavigateToAnnotate: (String) -> Unit,
     onNavigateToSign: (String) -> Unit,
+    onAskAi: (String) -> Unit,
     viewModel: ViewerViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -84,6 +85,7 @@ fun ViewerScreen(
                     title = uiState.fileName,
                     readingMode = uiState.readingMode,
                     onNavigateBack = onNavigateBack,
+                    onAskAiClick = { onAskAi(uri) },
                     onSearchClick = { showSearchBar = true },
                     onReadingModeClick = { viewModel.cycleReadingMode() },
                     onMoreClick = { showBottomSheet = true }
@@ -234,6 +236,7 @@ private fun ViewerTopBar(
     title: String,
     readingMode: PdfReadingMode,
     onNavigateBack: () -> Unit,
+    onAskAiClick: () -> Unit,
     onSearchClick: () -> Unit,
     onReadingModeClick: () -> Unit,
     onMoreClick: () -> Unit
@@ -256,6 +259,12 @@ private fun ViewerTopBar(
             }
         },
         actions = {
+            IconButton(onClick = onAskAiClick) {
+                Icon(
+                    imageVector = Icons.Outlined.AutoAwesome,
+                    contentDescription = "Ask AI"
+                )
+            }
             IconButton(onClick = onSearchClick) {
                 Icon(
                     imageVector = Icons.Outlined.Search,

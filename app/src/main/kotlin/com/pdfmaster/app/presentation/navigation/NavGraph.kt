@@ -12,6 +12,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.pdfmaster.app.presentation.ui.home.HomeScreen
 import com.pdfmaster.app.presentation.ui.viewer.ViewerScreen
+import com.pdfmaster.app.presentation.ui.aichat.AiChatScreen
 import com.pdfmaster.app.presentation.ui.scanner.ScannerScreen
 import com.pdfmaster.app.presentation.ui.editor.EditorScreen
 import com.pdfmaster.app.presentation.ui.editor.PageManagerScreen
@@ -143,7 +144,21 @@ fun NavGraph(
                 },
                 onNavigateToSign = { uri ->
                     navController.navigate(Screen.AddSignature(uri = uri))
+                },
+                onAskAi = { uri ->
+                    navController.navigate(Screen.AiChat(uri = uri, title = route.title))
                 }
+            )
+        }
+
+        // Chat with PDF
+        composable<Screen.AiChat> { backStackEntry ->
+            val route = backStackEntry.toRoute<Screen.AiChat>()
+            AiChatScreen(
+                uri = route.uri,
+                title = route.title,
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToPremium = { navController.navigate(Screen.Premium) }
             )
         }
 

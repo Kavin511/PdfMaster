@@ -22,6 +22,13 @@ sealed interface Screen {
         val title: String? = null
     ) : Screen
 
+    /** Chat-with-PDF: AI Q&A grounded in a document's text. */
+    @Serializable
+    data class AiChat(
+        val uri: String,
+        val title: String? = null
+    ) : Screen
+
     @Serializable
     data object Scanner : Screen
 

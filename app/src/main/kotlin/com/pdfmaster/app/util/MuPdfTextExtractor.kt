@@ -286,6 +286,55 @@ object MuPdfTextExtractor {
         }
     }
 
+    /**
+     * Concatenated plain text across all pages, opening the document once. Backs the AI features
+     * (chat/summarize/translate) — [com.pdfmaster.app.domain.repository.PdfRepository.pdfToText] is
+     * a stub, so this is the working extraction path. Stops once [maxChars] is reached to bound
+     * memory and downstream token cost. Returns "" for scanned PDFs with no embedded text.
+     */
+    suspend fun extractPlainText(
+        context: Context,
+        uri: Uri,
+        maxChars: Int = Int.MAX_VALUE,
+    ): String = withContext(Dispatchers.IO) {
+        var document: Document? = null
+        var tempFile: File? = null
+        val sb = StringBuilder()
+
+        try {
+            tempFile = copyUriToTempFile(context, uri) ?: return@withContext ""
+            document = Document.openDocument(tempFile.absolutePath)
+
+            val pageCount = document.countPages()
+            for (i in 0 until pageCount) {
+                if (sb.length >= maxChars) break
+                val page = document.loadPage(i)
+                try {
+                    val structuredText = page.toStructuredText()
+                    for (block in structuredText.blocks) {
+                        if (block.lines == null) continue
+                        for (line in block.lines) {
+                            if (line.chars == null) continue
+                            for (char in line.chars) sb.append(char.c.toChar())
+                            sb.append('\n')
+                        }
+                    }
+                    structuredText.destroy()
+                } finally {
+                    page.destroy()
+                }
+            }
+
+            if (sb.length > maxChars) sb.substring(0, maxChars) else sb.toString()
+        } catch (e: Exception) {
+            e.printStackTrace()
+            sb.toString()
+        } finally {
+            document?.destroy()
+            tempFile?.delete()
+        }
+    }
+
     private fun copyUriToTempFile(context: Context, uri: Uri): File? {
         return try {
             val tempFile = File.createTempFile("mupdf_", ".pdf", context.cacheDir)

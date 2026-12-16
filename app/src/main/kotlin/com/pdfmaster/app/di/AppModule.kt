@@ -6,8 +6,10 @@ import com.pdfmaster.app.data.local.database.PdfDao
 import com.pdfmaster.app.data.local.database.PdfDatabase
 import com.pdfmaster.app.data.local.preferences.UserPreferences
 import com.pdfmaster.app.data.repository.FileRepositoryImpl
+import com.pdfmaster.app.data.repository.FirebaseAiRepository
 import com.pdfmaster.app.data.repository.PdfRepositoryImpl
 import com.pdfmaster.app.data.repository.SettingsRepositoryImpl
+import com.pdfmaster.app.domain.repository.AiRepository
 import com.pdfmaster.app.domain.repository.FileRepository
 import com.pdfmaster.app.domain.repository.PdfRepository
 import com.pdfmaster.app.domain.repository.SettingsRepository
@@ -71,4 +73,10 @@ abstract class RepositoryModule {
     abstract fun bindSettingsRepository(
         settingsRepositoryImpl: SettingsRepositoryImpl
     ): SettingsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAiRepository(
+        firebaseAiRepository: FirebaseAiRepository
+    ): AiRepository
 }

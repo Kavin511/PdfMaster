@@ -42,6 +42,12 @@ enum class DailyLimitedFeature(val key: String, val freeDailyLimit: Int, val tit
     COMPRESS("compress", 1, "Compress PDF"),
     SPLIT("split", 1, "Split PDF"),
     PAGE_OPS("page_ops", 3, "Page editing"),
+
+    // AI features: free users get a daily taste, premium is unlimited. The quota also protects the
+    // shared Gemini free-tier allowance from a single heavy user.
+    AI_CHAT("ai_chat", 5, "AI chat message"),
+    AI_SUMMARIZE("ai_summarize", 1, "AI summary"),
+    AI_TRANSLATE("ai_translate", 1, "AI translation"),
 }
 
 /** Per-operation magnitude caps for the free tier. */

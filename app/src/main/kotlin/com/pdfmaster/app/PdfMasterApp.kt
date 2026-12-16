@@ -1,6 +1,9 @@
 package com.pdfmaster.app
 
 import android.app.Application
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
+import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.pdfmaster.app.analytics.Analytics
 import com.pdfmaster.app.analytics.AnalyticsEvent
 import com.pdfmaster.app.billing.PremiumManager
@@ -31,6 +34,27 @@ class PdfMasterApp : Application() {
 
         // Initialize PDFBox for PDF encryption/decryption
         PdfUtils.initPdfBox(this)
+
+        initAppCheck()
+    }
+
+    /**
+     * App Check attests requests to Firebase AI Logic so our shared Gemini quota can't be drained
+     * by a repackaged APK. Debug builds use the debug provider (register its token in the Firebase
+     * console); release uses Play Integrity. Guarded so a missing/misconfigured Firebase setup
+     * doesn't crash startup — AI features simply fail their network call instead.
+     */
+    private fun initAppCheck() {
+        try {
+            val factory = if (BuildConfig.DEBUG) {
+                DebugAppCheckProviderFactory.getInstance()
+            } else {
+                PlayIntegrityAppCheckProviderFactory.getInstance()
+            }
+            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(factory)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     companion object {
