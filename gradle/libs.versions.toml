@@ -27,7 +27,7 @@ mupdf = "1.28.0"  # 1.27.0+ ships 16KB-page-aligned native libs (.so); required 
 # Firebase & Ads
 firebaseBom = "33.7.0"
 playServicesAds = "23.6.0"
-billingKtx = "7.1.1"
+billingKtx = "8.0.0"
 
 # Testing
 junit = "4.13.2"
