@@ -1,0 +1,14 @@
+{
+  "hosting": {
+    "site": "devstudio-pdf-editor",
+    "public": "site",
+    "cleanUrls": true,
+    "trailingSlash": false,
+    "headers": [
+      {
+        "source": "**/*.@(html|css)",
+        "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }]
+      }
+    ]
+  }
+}

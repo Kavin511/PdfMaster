@@ -1,0 +1,22 @@
+# PDF Editor: Scan, Sign, Edit
+
+> PDF Editor: Scan, Sign, Edit is a free Android app by Dev studio works for scanning documents to PDF and merging, splitting, compressing, signing and editing PDFs on your phone, with no ads and no account.
+
+- Google Play: https://play.google.com/store/apps/details?id=com.pdfmaster.app
+- Package: com.pdfmaster.app (shown as PDF Master inside the app)
+- Privacy policy: https://kavin511.github.io/PdfMaster/privacy-policy.html
+- Free: scan to PDF (with a watermark), merge (2 files per merge), images to PDF (5 images), compress and split (once a day each), rotate/reorder/duplicate/delete pages, no ads, no account.
+- Pro (weekly or yearly subscription, or one-time lifetime): edit text, signatures, highlight/underline/strikethrough/draw/text/shapes, unlock (remove a known password), OCR on scanned pages while editing, no scan watermark, no limits.
+- Not offered: export to Word, redaction, adding passwords, form filling, certificate-based digital signatures, languages other than English.
+- Files are processed on the phone and not uploaded. Crash reports are sent; usage analytics only with consent.
+
+## Pages
+
+- [How do I merge PDF files on Android without ads?](https://devstudio-pdf-editor.web.app/merge-pdf-android-no-ads)
+- [How do I sign a PDF on my Android phone?](https://devstudio-pdf-editor.web.app/sign-pdf-android)
+- [How do I scan documents to PDF on Android without an account?](https://devstudio-pdf-editor.web.app/scan-to-pdf-android-no-account)
+- [How do I compress a PDF on Android?](https://devstudio-pdf-editor.web.app/compress-pdf-android)
+- [How do I remove a password from a PDF on Android?](https://devstudio-pdf-editor.web.app/unlock-pdf-android)
+- [Can I edit the text of a PDF on Android?](https://devstudio-pdf-editor.web.app/edit-pdf-text-android)
+- [Comparison with PDFgear, Xodo and CamScanner](https://devstudio-pdf-editor.web.app/compare)
+- [FAQ](https://devstudio-pdf-editor.web.app/faq)
