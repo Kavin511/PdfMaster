@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://devstudio-pdf-editor.web.app/sitemap.xml
