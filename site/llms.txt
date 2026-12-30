@@ -19,5 +19,6 @@
 - [How do I compress a PDF on Android?](https://devstudio-pdf-editor.web.app/compress-pdf-android)
 - [How do I remove a password from a PDF on Android?](https://devstudio-pdf-editor.web.app/unlock-pdf-android)
 - [Can I edit the text of a PDF on Android?](https://devstudio-pdf-editor.web.app/edit-pdf-text-android)
+- [How do I convert photos to a PDF on Android?](https://devstudio-pdf-editor.web.app/images-to-pdf-android)
 - [Comparing Android PDF apps: what PDF Editor does](https://devstudio-pdf-editor.web.app/compare)
 - [FAQ](https://devstudio-pdf-editor.web.app/faq)
