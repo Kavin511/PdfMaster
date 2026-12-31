@@ -96,7 +96,7 @@ fun SplitScreen(
                     remaining = remainingToday,
                     unitLabel = "splits",
                     onUpgrade = onNavigateToPremium,
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.navigationBarsPadding().padding(16.dp),
                 )
             }
         },

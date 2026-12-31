@@ -406,8 +406,8 @@ private fun QuickToolCard(
     Card(
         onClick = onClick,
         modifier = Modifier
-            .width(80.dp)
-            .height(90.dp),
+            .widthIn(min = 80.dp)
+            .heightIn(min = 90.dp),
         shape = PdfMasterShapes.ToolCard,
         colors = CardDefaults.cardColors(
             containerColor = backgroundColor.copy(alpha = 0.1f)
@@ -415,8 +415,9 @@ private fun QuickToolCard(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(12.dp),
+                .widthIn(min = 80.dp)
+                .heightIn(min = 90.dp)
+                .padding(horizontal = 8.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -438,7 +439,9 @@ private fun QuickToolCard(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }

@@ -106,7 +106,7 @@ fun AnnotateScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             Surface(tonalElevation = 3.dp) {
-                Column {
+                Column(modifier = Modifier.navigationBarsPadding()) {
                     // Tool selection
                     LazyRow(
                         modifier = Modifier.fillMaxWidth().padding(8.dp),
@@ -134,7 +134,7 @@ fun AnnotateScreen(
                     // Color selection
                     if (uiState.selectedTool != AnnotationTool.NONE) {
                         LazyRow(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).navigationBarsPadding(),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(annotationColors.size) { index ->
