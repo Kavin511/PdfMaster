@@ -167,13 +167,13 @@ fun PremiumScreen(
                         )
                         Spacer(Modifier.height(16.dp))
 
-                        PremiumFeatureItem(Icons.Outlined.AllInclusive, "Unlimited PDF operations")
-                        PremiumFeatureItem(Icons.Outlined.WaterDrop, "No watermark on scans & edits")
-                        PremiumFeatureItem(Icons.Outlined.Edit, "Full PDF text editing")
-                        PremiumFeatureItem(Icons.Outlined.Scanner, "Unlimited document scanning")
-                        PremiumFeatureItem(Icons.Outlined.Compress, "Advanced compression options")
-                        PremiumFeatureItem(Icons.Outlined.Draw, "All annotation tools")
-                        PremiumFeatureItem(Icons.Outlined.Security, "Password protection")
+                        PremiumFeatureItem(Icons.Outlined.Edit, "Edit the text in your PDFs")
+                        PremiumFeatureItem(Icons.Outlined.Draw, "Sign documents")
+                        PremiumFeatureItem(Icons.Outlined.Highlight, "Save your work from the Annotate tool")
+                        PremiumFeatureItem(Icons.Outlined.TextFields, "Edit text in scanned pages (OCR)")
+                        PremiumFeatureItem(Icons.Outlined.LockOpen, "Remove the password from PDFs you own")
+                        PremiumFeatureItem(Icons.Outlined.WaterDrop, "No watermark on scans")
+                        PremiumFeatureItem(Icons.Outlined.AllInclusive, "No daily limit on compress and split, merge more than 2 PDFs, and turn more than 5 images into one PDF")
                     }
                 }
                 Spacer(Modifier.height(24.dp))
@@ -190,12 +190,12 @@ fun PremiumScreen(
                     )
                     Spacer(Modifier.height(12.dp))
 
-                    // Weekly plan (3-day free trial)
+                    // Weekly plan
                     PlanCard(
                         title = "Weekly",
-                        price = uiState.prices[PlanType.WEEKLY] ?: "$4.99",
+                        price = uiState.prices[PlanType.WEEKLY]?.formatted ?: "…",
                         period = "/week",
-                        savings = "3-day free trial",
+                        savings = freeTrialLabel(uiState.prices[PlanType.WEEKLY]?.freeTrialPeriod),
                         isSelected = selectedPlan == PlanType.WEEKLY,
                         onClick = { selectedPlan = PlanType.WEEKLY }
                     )
@@ -205,10 +205,9 @@ fun PremiumScreen(
                     // Annual plan (Best Value)
                     PlanCard(
                         title = "Annual",
-                        price = uiState.prices[PlanType.ANNUAL] ?: "$39.99",
+                        price = uiState.prices[PlanType.ANNUAL]?.formatted ?: "…",
                         period = "/year",
-                        originalPrice = "$259.48",
-                        savings = "Save 84% · $3.33/mo",
+                        savings = annualPlanNote(uiState.prices[PlanType.WEEKLY], uiState.prices[PlanType.ANNUAL]),
                         isSelected = selectedPlan == PlanType.ANNUAL,
                         isBestValue = true,
                         onClick = { selectedPlan = PlanType.ANNUAL }
@@ -219,11 +218,21 @@ fun PremiumScreen(
                     // Lifetime plan (one-time)
                     PlanCard(
                         title = "Lifetime",
-                        price = uiState.prices[PlanType.LIFETIME] ?: "$79.99",
+                        price = uiState.prices[PlanType.LIFETIME]?.formatted ?: "…",
                         period = "one-time",
                         isSelected = selectedPlan == PlanType.LIFETIME,
                         onClick = { selectedPlan = PlanType.LIFETIME }
                     )
+
+                    if (uiState.pricesUnavailable && uiState.prices[selectedPlan] == null) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            "Prices couldn't load from Google Play. Check your connection and open this screen again.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
+                    }
 
                     Spacer(Modifier.height(24.dp))
                 }
@@ -237,7 +246,7 @@ fun PremiumScreen(
                 ) {
                     Button(
                         onClick = { activity?.let { viewModel.purchase(it, selectedPlan) } },
-                        enabled = !uiState.isLoading && activity != null,
+                        enabled = !uiState.isLoading && activity != null && uiState.prices[selectedPlan] != null,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp),

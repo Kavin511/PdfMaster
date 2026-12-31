@@ -104,14 +104,20 @@ fun ScannerScreen(
         } else null
         if (pdf != null) {
             viewModel.onScanComplete(context, pdf.uri)
-            onScanComplete(pdf.uri.toString())
         } else {
             leave(onNavigateBack)
         }
     }
 
+    LaunchedEffect(uiState.savedUri) {
+        uiState.savedUri?.let { saved ->
+            viewModel.onSavedScanOpened()
+            leave { onScanComplete(saved.toString()) }
+        }
+    }
+
     LaunchedEffect(startRequest) {
-        if (awaitingResult) return@LaunchedEffect
+        if (awaitingResult || uiState.isProcessing || uiState.savedUri != null) return@LaunchedEffect
         val activity = context.findActivity()
         if (activity == null) {
             startFailed = true
@@ -159,7 +165,35 @@ fun ScannerScreen(
                 .padding(paddingValues),
             contentAlignment = Alignment.Center
         ) {
-            if (startFailed) {
+            if (uiState.error != null) {
+                Column(
+                    modifier = Modifier.padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = uiState.error!!,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Button(onClick = { leave(onNavigateBack) }) {
+                        Text("Back")
+                    }
+                }
+            } else if (uiState.isProcessing) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    CircularProgressIndicator()
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = "Saving scan...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else if (startFailed) {
                 ScannerUnavailable(
                     onRetry = { startRequest++ },
                     onUseImages = { leave(onNavigateToConvert) }
