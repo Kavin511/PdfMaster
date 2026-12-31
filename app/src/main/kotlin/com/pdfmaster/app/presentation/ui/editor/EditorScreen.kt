@@ -172,7 +172,7 @@ fun EditorScreen(
             )
         },
         bottomBar = {
-            Column {
+            Column(modifier = Modifier.navigationBarsPadding()) {
                 // Main toolbar
                 EditorToolbar(
                     currentTool = uiState.currentTool,
@@ -1098,8 +1098,7 @@ private fun PageNavigationBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp)
-                .navigationBarsPadding(),
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
