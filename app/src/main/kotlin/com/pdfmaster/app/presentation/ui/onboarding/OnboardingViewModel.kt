@@ -19,23 +19,13 @@ class OnboardingViewModel @Inject constructor(
     private val analytics: Analytics,
 ) : ViewModel() {
 
-    private val _isFirstLaunch = MutableStateFlow(true)
-    val isFirstLaunch: StateFlow<Boolean> = _isFirstLaunch.asStateFlow()
-
     /** Show the one-time GDPR analytics consent prompt until the user has answered it. */
     private val _showAnalyticsConsent = MutableStateFlow(false)
     val showAnalyticsConsent: StateFlow<Boolean> = _showAnalyticsConsent.asStateFlow()
 
     init {
-        checkFirstLaunch()
         checkAnalyticsConsent()
         analytics.track(AnalyticsEvent.OnboardingStarted)
-    }
-
-    private fun checkFirstLaunch() {
-        viewModelScope.launch {
-            _isFirstLaunch.value = userPreferences.isFirstLaunch().first()
-        }
     }
 
     private fun checkAnalyticsConsent() {
@@ -56,7 +46,6 @@ class OnboardingViewModel @Inject constructor(
     fun completeOnboarding() {
         viewModelScope.launch {
             userPreferences.setFirstLaunchComplete()
-            _isFirstLaunch.value = false
             analytics.track(AnalyticsEvent.OnboardingCompleted)
         }
     }
