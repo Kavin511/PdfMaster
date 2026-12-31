@@ -16,6 +16,7 @@ import com.pdfmaster.app.data.local.entity.RecentFileEntity
 import com.pdfmaster.app.data.local.preferences.UserPreferences
 import com.pdfmaster.app.domain.repository.PdfReadingMode
 import com.pdfmaster.app.util.ExtractedTextBlock
+import com.pdfmaster.app.util.A4_HEIGHT_TO_WIDTH
 import com.pdfmaster.app.util.FileUtils
 import com.pdfmaster.app.util.PageBitmapCache
 import com.pdfmaster.app.util.PdfPageRenderer
@@ -26,6 +27,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -65,6 +67,9 @@ private val recentCopiesMutex = Mutex()
 
 private const val PAGE_PREFETCH = 2
 private const val PAGE_CACHE_SHARE_OF_HEAP = 5
+private const val PAGES_ALWAYS_CACHED = 2 * PAGE_PREFETCH + 3
+private const val MAX_RENDER_WIDTH_PX = 1080
+private const val PAGE_SIZE_CHUNK = 50
 
 private const val ACCESS_LOST_MESSAGE =
     "PDF Master can no longer open this file. It may have been moved or deleted, or the app you opened it from only gave access for that visit. Open it again from that app, or find it on your phone."
@@ -88,6 +93,7 @@ class ViewerViewModel @Inject constructor(
     private var pageRenderer: PdfPageRenderer? = null
     private var pageCache: PageBitmapCache? = null
     private var renderJob: Job? = null
+    private var loadJob: Job? = null
     private val visiblePages = MutableStateFlow(0..0)
 
     // In-PDF search: extracted text cache (per page) + the active search job and a guard.
@@ -121,7 +127,8 @@ class ViewerViewModel @Inject constructor(
     }
 
     fun loadPdf(context: Context, uri: Uri, title: String?, recentUri: Uri = uri) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             // Drop references and clear the UI's page list in the SAME update so Compose
             // stops drawing the old bitmaps. We deliberately do NOT recycle() here: the old
             // bitmaps may still be bound to a frame in flight, and recycling them crashed
@@ -169,7 +176,6 @@ class ViewerViewModel @Inject constructor(
                     return@launch
                 }
                 pageRenderer = renderer
-                val ratios = renderer.pageHeightToWidthRatios()
 
                 _uiState.update {
                     it.copy(
@@ -177,7 +183,7 @@ class ViewerViewModel @Inject constructor(
                         fileName = fileName,
                         pageCount = pageCount,
                         pages = List(pageCount) { null },
-                        pageHeightToWidthRatios = ratios,
+                        pageHeightToWidthRatios = List(pageCount) { A4_HEIGHT_TO_WIDTH },
                         isLoading = false
                     )
                 }
@@ -205,16 +211,33 @@ class ViewerViewModel @Inject constructor(
     }
 
     private fun startRenderingVisiblePages(context: Context, renderer: PdfPageRenderer) {
-        val width = context.resources.displayMetrics.widthPixels
-        val cache = PageBitmapCache(pageCacheBytes(context)) { index -> setPage(index, null) }
+        val metrics = context.resources.displayMetrics
+        val width = minOf(metrics.widthPixels, metrics.heightPixels, MAX_RENDER_WIDTH_PX)
+        val cache = PageBitmapCache(pageCacheBytes(context, width)) { index -> setPage(index, null) }
         pageCache = cache
         renderJob = viewModelScope.launch {
+            launch {
+                for (start in 0 until renderer.pageCount step PAGE_SIZE_CHUNK) {
+                    val chunk = start until minOf(start + PAGE_SIZE_CHUNK, renderer.pageCount)
+                    val ratios = renderer.pageHeightToWidthRatios(chunk)
+                    _uiState.update { state ->
+                        if (state.pageHeightToWidthRatios.size != renderer.pageCount) return@update state
+                        state.copy(
+                            pageHeightToWidthRatios = state.pageHeightToWidthRatios.toMutableList().also { list ->
+                                chunk.forEachIndexed { i, index -> list[index] = ratios[i] }
+                            }
+                        )
+                    }
+                }
+            }
             visiblePages.collectLatest { visible ->
                 for (index in pagesToRender(visible.first, visible.last, renderer.pageCount, PAGE_PREFETCH)) {
                     if (cache.get(index) != null) continue
-                    val bitmap = renderer.render(index, width) ?: continue
-                    cache.put(index, bitmap)
-                    setPage(index, bitmap)
+                    withContext(NonCancellable) {
+                        val bitmap = renderer.render(index, width) ?: return@withContext
+                        cache.put(index, bitmap)
+                        if (cache.get(index) === bitmap) setPage(index, bitmap)
+                    }
                 }
             }
         }
@@ -227,9 +250,10 @@ class ViewerViewModel @Inject constructor(
         }
     }
 
-    private fun pageCacheBytes(context: Context): Int {
+    private fun pageCacheBytes(context: Context, width: Int): Int {
         val memoryClassMb = (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).memoryClass
-        return memoryClassMb * 1024 * 1024 / PAGE_CACHE_SHARE_OF_HEAP
+        val a4PageBytes = (width * width * A4_HEIGHT_TO_WIDTH * 4).toInt()
+        return maxOf(memoryClassMb * 1024 * 1024 / PAGE_CACHE_SHARE_OF_HEAP, a4PageBytes * PAGES_ALWAYS_CACHED)
     }
 
     private fun releasePages() {

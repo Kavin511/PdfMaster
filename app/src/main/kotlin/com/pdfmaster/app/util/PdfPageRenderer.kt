@@ -14,11 +14,15 @@ import kotlinx.coroutines.withContext
 
 const val A4_HEIGHT_TO_WIDTH = 1.414f
 
-fun pagesToRender(firstVisible: Int, lastVisible: Int, pageCount: Int, prefetch: Int): IntRange {
-    if (pageCount <= 0) return IntRange.EMPTY
-    val first = (firstVisible - prefetch).coerceAtLeast(0)
-    val last = (maxOf(firstVisible, lastVisible) + prefetch).coerceAtMost(pageCount - 1)
-    return if (first > last) IntRange.EMPTY else first..last
+fun pagesToRender(firstVisible: Int, lastVisible: Int, pageCount: Int, prefetch: Int): List<Int> {
+    if (pageCount <= 0) return emptyList()
+    val last = pageCount - 1
+    val visibleFirst = firstVisible.coerceIn(0, last)
+    val visibleLast = maxOf(firstVisible, lastVisible).coerceIn(0, last)
+    val visible = (visibleFirst..visibleLast).toList()
+    val after = ((visibleLast + 1)..(visibleLast + prefetch).coerceAtMost(last)).toList()
+    val before = ((visibleFirst - prefetch).coerceAtLeast(0) until visibleFirst).reversed().toList()
+    return visible + after + before
 }
 
 class PdfPageRenderer private constructor(
@@ -30,10 +34,10 @@ class PdfPageRenderer private constructor(
 
     val pageCount: Int = renderer.pageCount
 
-    suspend fun pageHeightToWidthRatios(): List<Float> = mutex.withLock {
+    suspend fun pageHeightToWidthRatios(pages: IntRange): List<Float> = mutex.withLock {
         withContext(Dispatchers.IO) {
-            List(pageCount) { index ->
-                if (closed) return@List A4_HEIGHT_TO_WIDTH
+            pages.map { index ->
+                if (closed) return@map A4_HEIGHT_TO_WIDTH
                 runCatching {
                     renderer.openPage(index).use { it.height.toFloat() / it.width.toFloat() }
                 }.getOrDefault(A4_HEIGHT_TO_WIDTH)
