@@ -18,6 +18,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import com.pdfmaster.app.util.A4_HEIGHT_TO_WIDTH
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.result.contract.ActivityResultContracts
@@ -86,6 +88,15 @@ fun ViewerScreen(
             .collect { index ->
                 viewModel.setCurrentPage(index)
             }
+    }
+
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            val visible = listState.layoutInfo.visibleItemsInfo
+            (visible.firstOrNull()?.index ?: 0) to (visible.lastOrNull()?.index ?: 0)
+        }
+            .distinctUntilChanged()
+            .collect { (first, last) -> viewModel.onVisiblePagesChanged(first, last) }
     }
 
     Scaffold(
@@ -158,6 +169,7 @@ fun ViewerScreen(
                 else -> {
                     PdfPagesList(
                         pages = uiState.pages,
+                        pageHeightToWidthRatios = uiState.pageHeightToWidthRatios,
                         listState = listState,
                         zoom = uiState.zoom,
                         readingMode = uiState.readingMode,
@@ -382,6 +394,7 @@ private fun ViewerAction(
 @Composable
 private fun PdfPagesList(
     pages: List<Bitmap?>,
+    pageHeightToWidthRatios: List<Float>,
     listState: LazyListState,
     zoom: Float,
     readingMode: PdfReadingMode,
@@ -411,6 +424,7 @@ private fun PdfPagesList(
         itemsIndexed(pages) { index, bitmap ->
             PdfPageItem(
                 bitmap = bitmap,
+                heightToWidth = pageHeightToWidthRatios.getOrElse(index) { A4_HEIGHT_TO_WIDTH },
                 pageNumber = index + 1,
                 scale = scale,
                 offset = offset,
@@ -423,6 +437,7 @@ private fun PdfPagesList(
 @Composable
 private fun PdfPageItem(
     bitmap: Bitmap?,
+    heightToWidth: Float,
     pageNumber: Int,
     scale: Float,
     offset: Offset,
@@ -488,7 +503,7 @@ private fun PdfPageItem(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(0.707f) // A4 aspect ratio
+                    .aspectRatio(1f / heightToWidth)
                     .background(if (readingMode == PdfReadingMode.DARK || readingMode == PdfReadingMode.NIGHT) Color.DarkGray else Color.White),
                 contentAlignment = Alignment.Center
             ) {
