@@ -174,6 +174,10 @@ fun NavGraph(
                 onScanComplete = { uri ->
                     navController.popBackStack()
                     navController.navigate(Screen.Viewer(uri = uri))
+                },
+                onNavigateToConvert = {
+                    navController.popBackStack()
+                    navController.navigate(Screen.Convert)
                 }
             )
         }
