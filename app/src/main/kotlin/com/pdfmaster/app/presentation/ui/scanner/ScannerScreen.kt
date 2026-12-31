@@ -103,14 +103,21 @@ fun ScannerScreen(
             GmsDocumentScanningResult.fromActivityResultIntent(result.data)?.pdf
         } else null
         if (pdf != null) {
-            viewModel.onScanComplete(context, pdf.uri) { saved -> onScanComplete(saved.toString()) }
+            viewModel.onScanComplete(context, pdf.uri)
         } else {
             leave(onNavigateBack)
         }
     }
 
+    LaunchedEffect(uiState.savedUri) {
+        uiState.savedUri?.let { saved ->
+            viewModel.onSavedScanOpened()
+            leave { onScanComplete(saved.toString()) }
+        }
+    }
+
     LaunchedEffect(startRequest) {
-        if (awaitingResult) return@LaunchedEffect
+        if (awaitingResult || uiState.isProcessing || uiState.savedUri != null) return@LaunchedEffect
         val activity = context.findActivity()
         if (activity == null) {
             startFailed = true

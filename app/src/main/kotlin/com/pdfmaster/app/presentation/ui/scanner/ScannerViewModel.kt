@@ -26,6 +26,7 @@ import javax.inject.Inject
 data class ScannerUiState(
     val scannedPages: List<Uri> = emptyList(),
     val isProcessing: Boolean = false,
+    val savedUri: Uri? = null,
     val error: String? = null
 )
 
@@ -39,7 +40,7 @@ class ScannerViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ScannerUiState())
     val uiState: StateFlow<ScannerUiState> = _uiState.asStateFlow()
 
-    fun onScanComplete(context: Context, pdfUri: Uri, onSaved: (Uri) -> Unit) {
+    fun onScanComplete(context: Context, pdfUri: Uri) {
         viewModelScope.launch {
             _uiState.update { it.copy(isProcessing = true) }
 
@@ -67,6 +68,7 @@ class ScannerViewModel @Inject constructor(
                 } else if (withContext(Dispatchers.IO) { FileUtils.copyUriToFile(context, pdfUri, out) }) {
                     Uri.fromFile(out)
                 } else {
+                    out.delete()
                     _uiState.update {
                         it.copy(isProcessing = false, error = "Couldn't save the scan. Please try again.")
                     }
@@ -92,8 +94,7 @@ class ScannerViewModel @Inject constructor(
 
                 pdfDao.insertDocument(pdfEntity)
 
-                _uiState.update { it.copy(isProcessing = false) }
-                onSaved(savedUri)
+                _uiState.update { it.copy(isProcessing = false, savedUri = savedUri) }
 
             } catch (e: Exception) {
                 _uiState.update {
@@ -104,6 +105,10 @@ class ScannerViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun onSavedScanOpened() {
+        _uiState.update { it.copy(savedUri = null) }
     }
 
     fun addPage(uri: Uri) {

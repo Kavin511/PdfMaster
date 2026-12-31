@@ -96,6 +96,14 @@ class BillingManager @Inject constructor(
             }
     }
 
+    fun loadPricesIfMissing() {
+        if (!billingClient.isReady) {
+            startConnection()
+        } else if (_planPrices.value.size < PremiumPlan.entries.size) {
+            scope.launch { queryProductDetails() }
+        }
+    }
+
     // region BillingClientStateListener
     override fun onBillingSetupFinished(result: BillingResult) {
         isConnecting = false
@@ -170,8 +178,8 @@ class BillingManager @Inject constructor(
             val price = if (plan.isSubscription) {
                 offerFor(details, plan.basePlanId)?.let { offer ->
                     val phases = offer.pricingPhases.pricingPhaseList
-                    // First non-free pricing phase is the recurring charge.
-                    phases.firstOrNull { it.priceAmountMicros > 0L }?.let { charge ->
+                    // The last pricing phase is the recurring charge; earlier ones are trials or intro prices.
+                    phases.lastOrNull { it.priceAmountMicros > 0L }?.let { charge ->
                         PlanPrice(
                             formatted = charge.formattedPrice,
                             amountMicros = charge.priceAmountMicros,

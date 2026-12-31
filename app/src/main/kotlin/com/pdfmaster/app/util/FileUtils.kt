@@ -221,7 +221,7 @@ object FileUtils {
                 FileOutputStream(outputFile).use { outputStream ->
                     inputStream.copyTo(outputStream)
                 }
-            }
+            } ?: return false
             true
         } catch (e: Exception) {
             false

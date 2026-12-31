@@ -47,7 +47,7 @@ class PremiumViewModel @Inject constructor(
 
     init {
         // Make sure Play is connected when the paywall opens.
-        billingManager.startConnection()
+        billingManager.loadPricesIfMissing()
         observeEntitlement()
         observePrices()
         observeBillingEvents()
@@ -72,14 +72,13 @@ class PremiumViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         prices = byPlan.mapKeys { (plan, _) -> plan.toPlanType() },
-                        pricesUnavailable = it.pricesUnavailable && byPlan.isEmpty(),
                     )
                 }
             }
         }
         viewModelScope.launch {
             delay(PRICES_TIMEOUT_MS)
-            _uiState.update { it.copy(pricesUnavailable = it.prices.isEmpty()) }
+            _uiState.update { it.copy(pricesUnavailable = true) }
         }
     }
 

@@ -169,8 +169,8 @@ fun PremiumScreen(
 
                         PremiumFeatureItem(Icons.Outlined.Edit, "Edit the text in your PDFs")
                         PremiumFeatureItem(Icons.Outlined.Draw, "Sign documents")
-                        PremiumFeatureItem(Icons.Outlined.Highlight, "Save highlights, drawings and notes into the PDF")
-                        PremiumFeatureItem(Icons.Outlined.TextFields, "Recognize text in scanned pages (OCR)")
+                        PremiumFeatureItem(Icons.Outlined.Highlight, "Save your work from the Annotate tool")
+                        PremiumFeatureItem(Icons.Outlined.TextFields, "Edit text in scanned pages (OCR)")
                         PremiumFeatureItem(Icons.Outlined.LockOpen, "Remove the password from PDFs you own")
                         PremiumFeatureItem(Icons.Outlined.WaterDrop, "No watermark on scans")
                         PremiumFeatureItem(Icons.Outlined.AllInclusive, "No daily limit on compress and split, merge more than 2 PDFs, and turn more than 5 images into one PDF")
@@ -224,7 +224,7 @@ fun PremiumScreen(
                         onClick = { selectedPlan = PlanType.LIFETIME }
                     )
 
-                    if (uiState.pricesUnavailable) {
+                    if (uiState.pricesUnavailable && uiState.prices[selectedPlan] == null) {
                         Spacer(Modifier.height(12.dp))
                         Text(
                             "Prices couldn't load from Google Play. Check your connection and open this screen again.",
