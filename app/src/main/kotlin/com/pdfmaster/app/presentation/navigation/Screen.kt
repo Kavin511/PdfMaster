@@ -48,6 +48,16 @@ sealed interface Screen {
     @Serializable
     data object Convert : Screen
 
+    @Serializable
+    data class ConvertShared(
+        val uris: List<String>
+    ) : Screen
+
+    @Serializable
+    data class MergeShared(
+        val uris: List<String>
+    ) : Screen
+
     // Annotation
     @Serializable
     data class Annotate(
@@ -90,4 +100,17 @@ sealed interface Screen {
     /** One-time paywall shown right after onboarding on first launch. */
     @Serializable
     data object OnboardingPaywall : Screen
+}
+
+/** Where files shared to the app should open, or null when none is a PDF or an image. */
+fun routeForSharedFiles(files: List<Pair<String, String?>>): Screen? {
+    val images = files.filter { it.second?.startsWith("image/") == true }.map { it.first }
+    val pdfs = files.filter { it.second == "application/pdf" }.map { it.first }
+    return when {
+        pdfs.size == 1 && images.isEmpty() -> Screen.Viewer(uri = pdfs.single())
+        pdfs.size > 1 -> Screen.MergeShared(uris = pdfs)
+        images.isNotEmpty() -> Screen.ConvertShared(uris = images)
+        pdfs.size == 1 -> Screen.Viewer(uri = pdfs.single())
+        else -> null
+    }
 }

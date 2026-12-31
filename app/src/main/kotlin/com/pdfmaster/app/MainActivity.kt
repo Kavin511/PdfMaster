@@ -3,6 +3,7 @@ package com.pdfmaster.app
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -22,6 +23,7 @@ import com.pdfmaster.app.data.local.preferences.UserPreferences
 import com.pdfmaster.app.domain.repository.ThemeMode
 import com.pdfmaster.app.presentation.navigation.NavGraph
 import com.pdfmaster.app.presentation.navigation.Screen
+import com.pdfmaster.app.presentation.navigation.routeForSharedFiles
 import com.pdfmaster.app.presentation.theme.PdfMasterTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.first
@@ -33,7 +35,7 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var userPreferences: UserPreferences
 
-    private var pendingUri by mutableStateOf<Uri?>(null)
+    private var pendingRoute by mutableStateOf<Screen?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,15 +72,10 @@ class MainActivity : ComponentActivity() {
 
                     startDestination?.let { start ->
                         // Navigate to viewer if launched with PDF
-                        LaunchedEffect(pendingUri) {
-                            pendingUri?.let { uri ->
-                                navController.navigate(
-                                    Screen.Viewer(
-                                        uri = uri.toString(),
-                                        title = getFileNameFromUri(uri)
-                                    )
-                                )
-                                pendingUri = null
+                        LaunchedEffect(pendingRoute) {
+                            pendingRoute?.let { route ->
+                                navController.navigate(route)
+                                pendingRoute = null
                             }
                         }
 
@@ -101,19 +98,35 @@ class MainActivity : ComponentActivity() {
         when (intent?.action) {
             Intent.ACTION_VIEW -> {
                 intent.data?.let { uri ->
-                    pendingUri = uri
+                    pendingRoute = Screen.Viewer(uri = uri.toString(), title = getFileNameFromUri(uri))
                 }
             }
             Intent.ACTION_SEND -> {
                 intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)?.let { uri ->
-                    pendingUri = uri
+                    openSharedFiles(listOf(uri), intent.type)
                 }
             }
             Intent.ACTION_SEND_MULTIPLE -> {
-                intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.firstOrNull()?.let { uri ->
-                    pendingUri = uri
+                intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.takeIf { it.isNotEmpty() }?.let { uris ->
+                    openSharedFiles(uris, intent.type)
                 }
             }
+        }
+    }
+
+    private fun openSharedFiles(uris: List<Uri>, intentType: String?) {
+        val files = uris.map { uri ->
+            val type = runCatching { contentResolver.getType(uri) }.getOrNull() ?: intentType
+            uri.toString() to type
+        }
+        when (val route = routeForSharedFiles(files)) {
+            null -> Toast.makeText(
+                this,
+                "PDF Master opens PDFs and turns images into a PDF. This file is neither, so it can't be opened here.",
+                Toast.LENGTH_LONG
+            ).show()
+            is Screen.Viewer -> pendingRoute = route.copy(title = getFileNameFromUri(Uri.parse(route.uri)))
+            else -> pendingRoute = route
         }
     }
 
