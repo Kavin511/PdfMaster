@@ -247,6 +247,28 @@ fun NavGraph(
             )
         }
 
+        composable<Screen.MergeShared> {
+            MergeScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onMergeComplete = { uri ->
+                    navController.popBackStack()
+                    navController.navigate(Screen.Viewer(uri = uri))
+                },
+                onNavigateToPremium = { navController.navigate(Screen.Premium) }
+            )
+        }
+
+        composable<Screen.ConvertShared> {
+            ConvertScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onConvertComplete = { uri ->
+                    navController.popBackStack()
+                    navController.navigate(Screen.Viewer(uri = uri))
+                },
+                onNavigateToPremium = { navController.navigate(Screen.Premium) }
+            )
+        }
+
         // Annotate
         composable<Screen.Annotate> { backStackEntry ->
             val route = backStackEntry.toRoute<Screen.Annotate>()

@@ -2,6 +2,7 @@ package com.pdfmaster.app.presentation.ui.tools.merge
 
 import android.content.Context
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pdfmaster.app.analytics.Analytics
@@ -14,7 +15,10 @@ import com.pdfmaster.app.billing.GateResult
 import com.pdfmaster.app.billing.PremiumPrompt
 import com.pdfmaster.app.util.FileUtils
 import com.pdfmaster.app.util.PdfUtils
+import androidx.navigation.toRoute
+import com.pdfmaster.app.presentation.navigation.Screen
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,9 +39,18 @@ data class MergeUiState(
 class MergeViewModel @Inject constructor(
     private val featureGate: FeatureGate,
     private val analytics: Analytics,
+    @ApplicationContext context: Context,
+    savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(MergeUiState())
+    private val _uiState = MutableStateFlow(
+        MergeUiState(
+            files = runCatching { savedStateHandle.toRoute<Screen.MergeShared>().uris }
+                .getOrDefault(emptyList())
+                .map(Uri::parse)
+                .map { MergeFileItem(it, FileUtils.getFileName(context, it), FileUtils.getFileSize(context, it)) }
+        )
+    )
     val uiState: StateFlow<MergeUiState> = _uiState.asStateFlow()
 
     init {

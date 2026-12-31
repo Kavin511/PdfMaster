@@ -2,6 +2,7 @@ package com.pdfmaster.app.presentation.ui.tools.convert
 
 import android.content.Context
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pdfmaster.app.analytics.Analytics
@@ -14,6 +15,8 @@ import com.pdfmaster.app.billing.GateResult
 import com.pdfmaster.app.billing.PremiumPrompt
 import com.pdfmaster.app.util.FileUtils
 import com.pdfmaster.app.util.PdfUtils
+import androidx.navigation.toRoute
+import com.pdfmaster.app.presentation.navigation.Screen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,9 +38,16 @@ data class ConvertUiState(
 class ConvertViewModel @Inject constructor(
     private val featureGate: FeatureGate,
     private val analytics: Analytics,
+    savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(ConvertUiState())
+    private val _uiState = MutableStateFlow(
+        ConvertUiState(
+            selectedImages = runCatching { savedStateHandle.toRoute<Screen.ConvertShared>().uris }
+                .getOrDefault(emptyList())
+                .map(Uri::parse)
+        )
+    )
     val uiState: StateFlow<ConvertUiState> = _uiState.asStateFlow()
 
     init {
