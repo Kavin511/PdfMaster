@@ -71,9 +71,9 @@ class BillingManager @Inject constructor(
     private val _isPremium = MutableStateFlow(false)
     val isPremium: StateFlow<Boolean> = _isPremium.asStateFlow()
 
-    /** Localized, formatted prices keyed by plan (e.g. WEEKLY -> "$4.99"). Empty until loaded. */
-    private val _formattedPrices = MutableStateFlow<Map<PremiumPlan, String>>(emptyMap())
-    val formattedPrices: StateFlow<Map<PremiumPlan, String>> = _formattedPrices.asStateFlow()
+    /** Play's localized prices keyed by plan. Empty until loaded. */
+    private val _planPrices = MutableStateFlow<Map<PremiumPlan, PlanPrice>>(emptyMap())
+    val planPrices: StateFlow<Map<PremiumPlan, PlanPrice>> = _planPrices.asStateFlow()
 
     /** One-shot billing events for the UI (errors, purchase success) to react to. */
     private val _events = MutableSharedFlow<BillingEvent>(extraBufferCapacity = 8)
@@ -164,22 +164,30 @@ class BillingManager @Inject constructor(
     }
 
     private fun recomputePrices() {
-        val prices = mutableMapOf<PremiumPlan, String>()
+        val prices = mutableMapOf<PremiumPlan, PlanPrice>()
         PremiumPlan.entries.forEach { plan ->
             val details = productDetailsCache[plan.productId] ?: return@forEach
             val price = if (plan.isSubscription) {
                 offerFor(details, plan.basePlanId)?.let { offer ->
+                    val phases = offer.pricingPhases.pricingPhaseList
                     // First non-free pricing phase is the recurring charge.
-                    offer.pricingPhases.pricingPhaseList
-                        .firstOrNull { it.priceAmountMicros > 0L }
-                        ?.formattedPrice
+                    phases.firstOrNull { it.priceAmountMicros > 0L }?.let { charge ->
+                        PlanPrice(
+                            formatted = charge.formattedPrice,
+                            amountMicros = charge.priceAmountMicros,
+                            currencyCode = charge.priceCurrencyCode,
+                            freeTrialPeriod = phases.firstOrNull { it.priceAmountMicros == 0L }?.billingPeriod,
+                        )
+                    }
                 }
             } else {
-                details.oneTimePurchaseOfferDetails?.formattedPrice
+                details.oneTimePurchaseOfferDetails?.let {
+                    PlanPrice(it.formattedPrice, it.priceAmountMicros, it.priceCurrencyCode, null)
+                }
             }
             if (price != null) prices[plan] = price
         }
-        _formattedPrices.value = prices
+        _planPrices.value = prices
     }
 
     /**

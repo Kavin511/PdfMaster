@@ -11,9 +11,11 @@ import com.pdfmaster.app.analytics.AnalyticsEvent
 import com.pdfmaster.app.billing.BillingEvent
 import com.pdfmaster.app.billing.BillingManager
 import com.pdfmaster.app.billing.PremiumManager
+import com.pdfmaster.app.billing.PlanPrice
 import com.pdfmaster.app.billing.PremiumPlan
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,8 +26,9 @@ import javax.inject.Inject
 data class PremiumUiState(
     val isLoading: Boolean = false,
     val isPremium: Boolean = false,
-    /** Localized prices from Play, keyed by [PlanType] (e.g. "$4.99"). */
-    val prices: Map<PlanType, String> = emptyMap(),
+    /** Prices from Play, keyed by [PlanType]. */
+    val prices: Map<PlanType, PlanPrice> = emptyMap(),
+    val pricesUnavailable: Boolean = false,
     val purchaseSuccess: Boolean = false,
     val message: String? = null,
     val error: String? = null,
@@ -65,11 +68,18 @@ class PremiumViewModel @Inject constructor(
 
     private fun observePrices() {
         viewModelScope.launch {
-            billingManager.formattedPrices.collect { byPlan ->
+            billingManager.planPrices.collect { byPlan ->
                 _uiState.update {
-                    it.copy(prices = byPlan.mapKeys { (plan, _) -> plan.toPlanType() })
+                    it.copy(
+                        prices = byPlan.mapKeys { (plan, _) -> plan.toPlanType() },
+                        pricesUnavailable = it.pricesUnavailable && byPlan.isEmpty(),
+                    )
                 }
             }
+        }
+        viewModelScope.launch {
+            delay(PRICES_TIMEOUT_MS)
+            _uiState.update { it.copy(pricesUnavailable = it.prices.isEmpty()) }
         }
     }
 
@@ -127,6 +137,8 @@ class PremiumViewModel @Inject constructor(
     fun clearError() = _uiState.update { it.copy(error = null) }
     fun clearMessage() = _uiState.update { it.copy(message = null) }
 }
+
+private const val PRICES_TIMEOUT_MS = 8_000L
 
 private fun PlanType.toPremiumPlan(): PremiumPlan = when (this) {
     PlanType.WEEKLY -> PremiumPlan.WEEKLY

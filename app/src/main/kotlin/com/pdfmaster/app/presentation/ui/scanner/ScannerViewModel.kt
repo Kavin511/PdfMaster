@@ -17,7 +17,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
@@ -37,18 +39,18 @@ class ScannerViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ScannerUiState())
     val uiState: StateFlow<ScannerUiState> = _uiState.asStateFlow()
 
-    fun onScanComplete(context: Context, pdfUri: Uri) {
+    fun onScanComplete(context: Context, pdfUri: Uri, onSaved: (Uri) -> Unit) {
         viewModelScope.launch {
             _uiState.update { it.copy(isProcessing = true) }
 
             try {
                 // Free tier: stamp a watermark on the scanned output. Premium keeps it clean.
                 val watermarked = featureGate.shouldWatermark()
+                val out = File(
+                    FileUtils.getOutputDirectory(context),
+                    FileUtils.generateOutputFileName("Scan"),
+                )
                 val savedUri = if (watermarked) {
-                    val out = File(
-                        FileUtils.getOutputDirectory(context),
-                        FileUtils.generateOutputFileName("Scan"),
-                    )
                     if (OpenPdfEditor.addWatermark(context, pdfUri, out)) {
                         Uri.fromFile(out)
                     } else {
@@ -62,8 +64,13 @@ class ScannerViewModel @Inject constructor(
                         }
                         return@launch
                     }
+                } else if (withContext(Dispatchers.IO) { FileUtils.copyUriToFile(context, pdfUri, out) }) {
+                    Uri.fromFile(out)
                 } else {
-                    pdfUri
+                    _uiState.update {
+                        it.copy(isProcessing = false, error = "Couldn't save the scan. Please try again.")
+                    }
+                    return@launch
                 }
 
                 val fileName = FileUtils.getFileName(context, savedUri)
@@ -86,6 +93,7 @@ class ScannerViewModel @Inject constructor(
                 pdfDao.insertDocument(pdfEntity)
 
                 _uiState.update { it.copy(isProcessing = false) }
+                onSaved(savedUri)
 
             } catch (e: Exception) {
                 _uiState.update {

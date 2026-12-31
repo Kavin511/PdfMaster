@@ -10,7 +10,7 @@ package com.pdfmaster.app.billing
  *  - One in-app (one-time) product ([LIFETIME_PRODUCT_ID]) — $79.99 lifetime.
  *
  * Pricing is defined in the Play Console, NOT here. The app reads the localized,
- * formatted price back from Play at runtime via [BillingManager.formattedPrices].
+ * formatted price back from Play at runtime via [BillingManager.planPrices].
  */
 object BillingConstants {
 
@@ -44,3 +44,11 @@ enum class PremiumPlan(
     ANNUAL(BillingConstants.SUBS_PRODUCT_ID, BillingConstants.BASE_PLAN_ANNUAL, true),
     LIFETIME(BillingConstants.LIFETIME_PRODUCT_ID, null, false);
 }
+
+/** A plan's price as Play reports it; [freeTrialPeriod] is the ISO-8601 period of a free phase, if the offer has one. */
+data class PlanPrice(
+    val formatted: String,
+    val amountMicros: Long,
+    val currencyCode: String,
+    val freeTrialPeriod: String?,
+)
