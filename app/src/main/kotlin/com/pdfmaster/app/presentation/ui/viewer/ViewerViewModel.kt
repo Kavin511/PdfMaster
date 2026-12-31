@@ -16,6 +16,7 @@ import com.pdfmaster.app.data.local.preferences.UserPreferences
 import com.pdfmaster.app.domain.repository.PdfReadingMode
 import com.pdfmaster.app.util.ExtractedTextBlock
 import com.pdfmaster.app.util.FileUtils
+import com.pdfmaster.app.util.PdfOpenResult
 import com.pdfmaster.app.util.PdfUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +25,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -44,12 +46,18 @@ data class ViewerUiState(
     val showControls: Boolean = true,
     val zoom: Float = 1f,
     val isPasswordProtected: Boolean = false,
+    val accessLost: Boolean = false,
     val isUnlocked: Boolean = false,
     val passwordError: Boolean = false,
     val searchQuery: String = "",
     val searchResults: List<SearchResultItem> = emptyList(),
     val readingMode: PdfReadingMode = PdfReadingMode.NORMAL
 )
+
+private val recentCopiesMutex = Mutex()
+
+private const val ACCESS_LOST_MESSAGE =
+    "PDF Master can no longer open this file. It may have been moved or deleted, or the app you opened it from only gave access for that visit. Open it again from that app, or find it on your phone."
 
 data class SearchResultItem(
     val pageNumber: Int,
@@ -99,7 +107,7 @@ class ViewerViewModel @Inject constructor(
         setReadingMode(modes[nextIndex])
     }
 
-    fun loadPdf(context: Context, uri: Uri, title: String?) {
+    fun loadPdf(context: Context, uri: Uri, title: String?, recentUri: Uri = uri) {
         viewModelScope.launch {
             // Drop references and clear the UI's page list in the SAME update so Compose
             // stops drawing the old bitmaps. We deliberately do NOT recycle() here: the old
@@ -110,25 +118,34 @@ class ViewerViewModel @Inject constructor(
             searchJob?.cancel()
             extractedTextByPage = null
 
-            _uiState.update { it.copy(isLoading = true, error = null, pages = emptyList()) }
+            _uiState.update {
+                it.copy(isLoading = true, error = null, accessLost = false, isPasswordProtected = false, isUnlocked = false, pages = emptyList())
+            }
 
             try {
                 val fileName = title ?: FileUtils.getFileName(context, uri)
-                val pageCount = PdfUtils.getPageCount(context, uri)
-
-                if (pageCount == 0) {
-                    // Distinguish a genuinely empty (0-byte) file from a corrupt/unsupported one.
-                    // statSize is reliable for both file:// and content:// uris (-1 = unknown).
-                    val sizeBytes = runCatching {
-                        context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
-                    }.getOrDefault(-1L)
-                    val message = if (sizeBytes == 0L) {
-                        "This PDF is empty (0 bytes). It may not have finished saving or downloading."
-                    } else {
-                        "Could not open this PDF. The file may be corrupted or in an unsupported format."
+                val pageCount = when (val result = PdfUtils.openPdf(context, uri)) {
+                    is PdfOpenResult.Opened -> result.pageCount
+                    PdfOpenResult.PasswordProtected -> {
+                        _uiState.update { it.copy(isLoading = false, isPasswordProtected = true) }
+                        return@launch
                     }
-                    _uiState.update { it.copy(isLoading = false, error = message) }
-                    return@launch
+                    PdfOpenResult.AccessLost -> {
+                        _uiState.update { it.copy(isLoading = false, accessLost = true, error = ACCESS_LOST_MESSAGE) }
+                        return@launch
+                    }
+                    PdfOpenResult.Empty -> {
+                        _uiState.update {
+                            it.copy(isLoading = false, error = "This PDF is empty (0 bytes). It may not have finished saving or downloading.")
+                        }
+                        return@launch
+                    }
+                    PdfOpenResult.Unreadable -> {
+                        _uiState.update {
+                            it.copy(isLoading = false, error = "Could not open this PDF. The file may be corrupted or in an unsupported format.")
+                        }
+                        return@launch
+                    }
                 }
 
                 // Initialize with null placeholders
@@ -144,19 +161,14 @@ class ViewerViewModel @Inject constructor(
                     )
                 }
 
-                // Add to recent files
-                addToRecent(context, uri, fileName, pageCount)
-
                 // Load pages in background
                 loadPagesAsync(context, uri, pageCount)
 
+                // Add to recent files
+                addToRecent(context, recentUri, fileName, pageCount)
+
             } catch (e: SecurityException) {
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        isPasswordProtected = true
-                    )
-                }
+                _uiState.update { it.copy(isLoading = false, accessLost = true, error = ACCESS_LOST_MESSAGE) }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
@@ -216,7 +228,7 @@ class ViewerViewModel @Inject constructor(
             }
             // Prefer the decrypted copy; fall back to the original if decryption failed.
             if (decrypted && outputFile.exists() && outputFile.length() > 0) {
-                loadPdf(context, Uri.fromFile(outputFile), null)
+                loadPdf(context, Uri.fromFile(outputFile), FileUtils.getFileName(context, uri), recentUri = uri)
             } else {
                 loadPdf(context, uri, null)
             }
@@ -357,12 +369,13 @@ class ViewerViewModel @Inject constructor(
         }
     }
 
-    private suspend fun addToRecent(context: Context, uri: Uri, fileName: String, pageCount: Int) {
-        val fileSize = FileUtils.getFileSize(context, uri)
+    private suspend fun addToRecent(context: Context, uri: Uri, fileName: String, pageCount: Int) = recentCopiesMutex.withLock {
+        val recentUri = withContext(Dispatchers.IO) { FileUtils.stableUriForRecent(context, uri) }
+        val fileSize = FileUtils.getFileSize(context, recentUri)
 
         val recentFile = RecentFileEntity(
-            id = uri.hashCode().toLong(),
-            uri = uri.toString(),
+            id = recentUri.hashCode().toLong(),
+            uri = recentUri.toString(),
             name = fileName,
             size = fileSize,
             lastOpenedAt = System.currentTimeMillis()
@@ -370,6 +383,9 @@ class ViewerViewModel @Inject constructor(
 
         pdfDao.insertRecentFile(recentFile)
         pdfDao.trimRecentFiles(50)
+        val keptUris = pdfDao.getRecentFiles(50).first().map { it.uri } +
+            pdfDao.getAllDocuments().first().map { it.uri }
+        withContext(Dispatchers.IO) { FileUtils.deleteUnusedOpenedCopies(context, keptUris.toSet()) }
     }
 
     override fun onCleared() {

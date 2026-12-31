@@ -15,6 +15,51 @@ import java.util.*
 
 object FileUtils {
 
+    private const val OPENED_COPIES_DIR = "opened"
+    private const val MAX_OPENED_COPY_BYTES = 50L * 1024 * 1024
+
+    fun stableUriForRecent(context: Context, uri: Uri): Uri {
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT) return uri
+        val resolver = context.contentResolver
+        val persisted = runCatching {
+            resolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }.isSuccess
+        if (persisted) return uri
+        val dir = File(context.noBackupFilesDir, OPENED_COPIES_DIR).apply { mkdirs() }
+        val copy = File(dir, "${Integer.toHexString(uri.toString().hashCode())}.pdf")
+        val tmp = File(dir, copy.name + ".tmp")
+        return try {
+            if (getFileSize(context, uri) > MAX_OPENED_COPY_BYTES) return uri
+            val copied = resolver.openInputStream(uri)?.use { input ->
+                tmp.outputStream().use { output -> copyAtMost(input, output, MAX_OPENED_COPY_BYTES) }
+            } ?: false
+            if (copied && tmp.renameTo(copy)) Uri.fromFile(copy) else uri
+        } catch (e: Exception) {
+            uri
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    private fun copyAtMost(input: java.io.InputStream, output: java.io.OutputStream, limit: Long): Boolean {
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var total = 0L
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) return true
+            total += read
+            if (total > limit) return false
+            output.write(buffer, 0, read)
+        }
+    }
+
+    fun deleteUnusedOpenedCopies(context: Context, keptUris: Collection<String>) {
+        val dir = File(context.noBackupFilesDir, OPENED_COPIES_DIR)
+        dir.listFiles()?.forEach { file ->
+            if (Uri.fromFile(file).toString() !in keptUris) file.delete()
+        }
+    }
+
     fun getFileName(context: Context, uri: Uri): String {
         var name = "document.pdf"
 

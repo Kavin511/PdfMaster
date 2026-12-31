@@ -69,6 +69,14 @@ sealed class PdfValidationResult {
     data class Error(val message: String) : PdfValidationResult()
 }
 
+sealed interface PdfOpenResult {
+    data class Opened(val pageCount: Int) : PdfOpenResult
+    data object PasswordProtected : PdfOpenResult
+    data object AccessLost : PdfOpenResult
+    data object Empty : PdfOpenResult
+    data object Unreadable : PdfOpenResult
+}
+
 object PdfUtils {
 
     // Maximum file size for processing (100MB)
@@ -102,6 +110,31 @@ object PdfUtils {
                 e.message?.contains("password", ignoreCase = true) == true -> PdfValidationResult.Encrypted()
                 e.message?.contains("encrypt", ignoreCase = true) == true -> PdfValidationResult.Encrypted()
                 else -> PdfValidationResult.Corrupted(e.message ?: "Unknown error")
+            }
+        }
+    }
+
+    suspend fun openPdf(context: Context, uri: Uri): PdfOpenResult = withContext(Dispatchers.IO) {
+        val pfd = try {
+            context.contentResolver.openFileDescriptor(uri, "r")
+        } catch (e: SecurityException) {
+            null
+        } catch (e: java.io.FileNotFoundException) {
+            null
+        } catch (e: IllegalArgumentException) {
+            null
+        } ?: return@withContext PdfOpenResult.AccessLost
+
+        pfd.use {
+            if (it.statSize == 0L) return@withContext PdfOpenResult.Empty
+            try {
+                PdfRenderer(it).use { renderer ->
+                    if (renderer.pageCount > 0) PdfOpenResult.Opened(renderer.pageCount) else PdfOpenResult.Unreadable
+                }
+            } catch (e: SecurityException) {
+                PdfOpenResult.PasswordProtected
+            } catch (e: Exception) {
+                PdfOpenResult.Unreadable
             }
         }
     }
