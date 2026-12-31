@@ -21,26 +21,35 @@ object FileUtils {
     fun stableUriForRecent(context: Context, uri: Uri): Uri {
         if (uri.scheme != ContentResolver.SCHEME_CONTENT) return uri
         val resolver = context.contentResolver
-        if (resolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }) return uri
         val persisted = runCatching {
             resolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }.isSuccess
         if (persisted) return uri
+        val dir = File(context.noBackupFilesDir, OPENED_COPIES_DIR).apply { mkdirs() }
+        val copy = File(dir, "${Integer.toHexString(uri.toString().hashCode())}.pdf")
+        val tmp = File(dir, copy.name + ".tmp")
         return try {
             if (getFileSize(context, uri) > MAX_OPENED_COPY_BYTES) return uri
-            val dir = File(context.noBackupFilesDir, OPENED_COPIES_DIR).apply { mkdirs() }
-            val copy = File(dir, "${Integer.toHexString(uri.toString().hashCode())}.pdf")
-            val tmp = File(dir, copy.name + ".tmp")
-            resolver.openInputStream(uri)?.use { input ->
-                tmp.outputStream().use { output -> input.copyTo(output) }
-            } ?: return uri
-            if (!tmp.renameTo(copy)) {
-                tmp.delete()
-                return uri
-            }
-            Uri.fromFile(copy)
+            val copied = resolver.openInputStream(uri)?.use { input ->
+                tmp.outputStream().use { output -> copyAtMost(input, output, MAX_OPENED_COPY_BYTES) }
+            } ?: false
+            if (copied && tmp.renameTo(copy)) Uri.fromFile(copy) else uri
         } catch (e: Exception) {
             uri
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    private fun copyAtMost(input: java.io.InputStream, output: java.io.OutputStream, limit: Long): Boolean {
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var total = 0L
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) return true
+            total += read
+            if (total > limit) return false
+            output.write(buffer, 0, read)
         }
     }
 

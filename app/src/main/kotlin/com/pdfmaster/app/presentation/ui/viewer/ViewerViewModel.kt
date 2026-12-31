@@ -54,6 +54,8 @@ data class ViewerUiState(
     val readingMode: PdfReadingMode = PdfReadingMode.NORMAL
 )
 
+private val recentCopiesMutex = Mutex()
+
 private const val ACCESS_LOST_MESSAGE =
     "PDF Master can no longer open this file. It may have been moved or deleted, or the app you opened it from only gave access for that visit. Open it again from that app, or find it on your phone."
 
@@ -117,7 +119,7 @@ class ViewerViewModel @Inject constructor(
             extractedTextByPage = null
 
             _uiState.update {
-                it.copy(isLoading = true, error = null, accessLost = false, isPasswordProtected = false, pages = emptyList())
+                it.copy(isLoading = true, error = null, accessLost = false, isPasswordProtected = false, isUnlocked = false, pages = emptyList())
             }
 
             try {
@@ -159,11 +161,11 @@ class ViewerViewModel @Inject constructor(
                     )
                 }
 
-                // Add to recent files
-                addToRecent(context, recentUri, fileName, pageCount)
-
                 // Load pages in background
                 loadPagesAsync(context, uri, pageCount)
+
+                // Add to recent files
+                addToRecent(context, recentUri, fileName, pageCount)
 
             } catch (e: SecurityException) {
                 _uiState.update { it.copy(isLoading = false, accessLost = true, error = ACCESS_LOST_MESSAGE) }
@@ -367,7 +369,7 @@ class ViewerViewModel @Inject constructor(
         }
     }
 
-    private suspend fun addToRecent(context: Context, uri: Uri, fileName: String, pageCount: Int) {
+    private suspend fun addToRecent(context: Context, uri: Uri, fileName: String, pageCount: Int) = recentCopiesMutex.withLock {
         val recentUri = withContext(Dispatchers.IO) { FileUtils.stableUriForRecent(context, uri) }
         val fileSize = FileUtils.getFileSize(context, recentUri)
 
@@ -381,8 +383,9 @@ class ViewerViewModel @Inject constructor(
 
         pdfDao.insertRecentFile(recentFile)
         pdfDao.trimRecentFiles(50)
-        val keptUris = pdfDao.getRecentFiles(50).first().map { it.uri }
-        withContext(Dispatchers.IO) { FileUtils.deleteUnusedOpenedCopies(context, keptUris) }
+        val keptUris = pdfDao.getRecentFiles(50).first().map { it.uri } +
+            pdfDao.getAllDocuments().first().map { it.uri }
+        withContext(Dispatchers.IO) { FileUtils.deleteUnusedOpenedCopies(context, keptUris.toSet()) }
     }
 
     override fun onCleared() {

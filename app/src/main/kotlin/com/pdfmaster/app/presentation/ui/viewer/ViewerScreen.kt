@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -62,19 +63,20 @@ fun ViewerScreen(
     var showSearchBar by remember { mutableStateOf(false) }
     var showPageSlider by remember { mutableStateOf(false) }
 
-    var openedUri by remember(uri) { mutableStateOf(Uri.parse(uri)) }
-    var openedTitle by remember(uri) { mutableStateOf(title) }
+    var openedUri by rememberSaveable(uri) { mutableStateOf(Uri.parse(uri)) }
+    var openedTitle by rememberSaveable(uri) { mutableStateOf(title) }
     val reopenLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { picked: Uri? ->
         picked?.let {
             openedUri = it
             openedTitle = null
+            viewModel.loadPdf(context, it, null)
         }
     }
 
     // Load PDF on first composition
-    LaunchedEffect(openedUri) {
+    LaunchedEffect(uri) {
         viewModel.loadPdf(context, openedUri, openedTitle)
     }
 
