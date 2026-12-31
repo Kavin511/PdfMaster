@@ -67,28 +67,14 @@ fun NavGraph(
             ) + fadeOut(animationSpec = tween(ANIMATION_DURATION))
         }
     ) {
-        // Onboarding -> one-time paywall (then Home)
+        // Onboarding -> Home
         composable<Screen.Onboarding> {
             OnboardingScreen(
                 onComplete = {
-                    navController.navigate(Screen.OnboardingPaywall) {
+                    navController.navigate(Screen.Home) {
                         popUpTo(Screen.Onboarding) { inclusive = true }
                     }
                 }
-            )
-        }
-
-        // One-time post-onboarding paywall. Dismiss (skip / back / purchase) lands on Home,
-        // and the paywall is popped so it cannot be returned to.
-        composable<Screen.OnboardingPaywall> {
-            val goHome: () -> Unit = {
-                navController.navigate(Screen.Home) {
-                    popUpTo(Screen.OnboardingPaywall) { inclusive = true }
-                }
-            }
-            PremiumScreen(
-                onNavigateBack = goHome,
-                source = "onboarding",
             )
         }
 

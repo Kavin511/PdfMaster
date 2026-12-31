@@ -96,10 +96,6 @@ sealed interface Screen {
 
     @Serializable
     data object Premium : Screen
-
-    /** One-time paywall shown right after onboarding on first launch. */
-    @Serializable
-    data object OnboardingPaywall : Screen
 }
 
 data class SharedFilesRoute(val screen: Screen?, val leftOut: Int)
