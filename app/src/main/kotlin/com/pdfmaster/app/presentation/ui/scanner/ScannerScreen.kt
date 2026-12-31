@@ -35,6 +35,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
+import androidx.lifecycle.withResumed
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -69,8 +70,15 @@ fun ScannerScreen(
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     var startRequest by remember { mutableIntStateOf(0) }
     var startFailed by remember { mutableStateOf(false) }
+    var awaitingResult by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
+    val leave: (() -> Unit) -> Unit = { navigate ->
+        leaving = true
+        navigate()
+    }
 
     // ML Kit Document Scanner
     val scannerOptions = remember {
@@ -90,26 +98,37 @@ fun ScannerScreen(
     val scannerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
-            val scanningResult = GmsDocumentScanningResult.fromActivityResultIntent(result.data)
-            scanningResult?.pdf?.let { pdf ->
-                viewModel.onScanComplete(context, pdf.uri)
-                onScanComplete(pdf.uri.toString())
-            }
+        awaitingResult = false
+        val pdf = if (result.resultCode == android.app.Activity.RESULT_OK) {
+            GmsDocumentScanningResult.fromActivityResultIntent(result.data)?.pdf
+        } else null
+        if (pdf != null) {
+            viewModel.onScanComplete(context, pdf.uri)
+            onScanComplete(pdf.uri.toString())
         } else {
-            onNavigateBack()
+            leave(onNavigateBack)
         }
     }
 
     LaunchedEffect(startRequest) {
-        val activity = context.findActivity() ?: return@LaunchedEffect
+        if (awaitingResult) return@LaunchedEffect
+        val activity = context.findActivity()
+        if (activity == null) {
+            startFailed = true
+            return@LaunchedEffect
+        }
         startFailed = false
         for (attempt in 0..SCANNER_AUTO_RETRIES) {
             try {
                 val intentSender = withTimeout(SCANNER_START_TIMEOUT_MS) { startScanIntent(scanner, activity) }
-                scannerLauncher.launch(
-                    androidx.activity.result.IntentSenderRequest.Builder(intentSender).build()
-                )
+                lifecycle.withResumed {
+                    if (!leaving) {
+                        awaitingResult = true
+                        scannerLauncher.launch(
+                            androidx.activity.result.IntentSenderRequest.Builder(intentSender).build()
+                        )
+                    }
+                }
                 return@LaunchedEffect
             } catch (e: TimeoutCancellationException) {
                 startFailed = true
@@ -127,7 +146,7 @@ fun ScannerScreen(
             TopAppBar(
                 title = { Text("Scan Document") },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                    IconButton(onClick = { leave(onNavigateBack) }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 }
@@ -143,7 +162,7 @@ fun ScannerScreen(
             if (startFailed) {
                 ScannerUnavailable(
                     onRetry = { startRequest++ },
-                    onUseImages = onNavigateToConvert
+                    onUseImages = { leave(onNavigateToConvert) }
                 )
             } else {
                 Column(
