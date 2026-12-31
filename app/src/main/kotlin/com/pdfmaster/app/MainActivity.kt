@@ -116,17 +116,25 @@ class MainActivity : ComponentActivity() {
 
     private fun openSharedFiles(uris: List<Uri>, intentType: String?) {
         val files = uris.map { uri ->
-            val type = runCatching { contentResolver.getType(uri) }.getOrNull() ?: intentType
+            val providerType = runCatching { contentResolver.getType(uri) }.getOrNull()
+            val type = providerType?.takeUnless { it == "application/octet-stream" } ?: intentType
             uri.toString() to type
         }
-        when (val route = routeForSharedFiles(files)) {
-            null -> Toast.makeText(
-                this,
-                "PDF Master opens PDFs and turns images into a PDF. This file is neither, so it can't be opened here.",
-                Toast.LENGTH_LONG
-            ).show()
-            is Screen.Viewer -> pendingRoute = route.copy(title = getFileNameFromUri(Uri.parse(route.uri)))
-            else -> pendingRoute = route
+        val route = routeForSharedFiles(files)
+        val message = when {
+            route.screen == null && route.leftOut == 1 ->
+                "PDF Master opens PDFs and turns images into a PDF. This file is neither, so it can't be opened here."
+            route.screen == null ->
+                "PDF Master opens PDFs and turns images into a PDF. None of these ${route.leftOut} files is either, so they can't be opened here."
+            route.leftOut == 1 -> "1 shared file was left out because it doesn't fit this tool."
+            route.leftOut > 1 -> "${route.leftOut} shared files were left out because they don't fit this tool."
+            else -> null
+        }
+        message?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
+        when (val screen = route.screen) {
+            null -> Unit
+            is Screen.Viewer -> pendingRoute = screen.copy(title = getFileNameFromUri(Uri.parse(screen.uri)))
+            else -> pendingRoute = screen
         }
     }
 

@@ -102,15 +102,23 @@ sealed interface Screen {
     data object OnboardingPaywall : Screen
 }
 
-/** Where files shared to the app should open, or null when none is a PDF or an image. */
-fun routeForSharedFiles(files: List<Pair<String, String?>>): Screen? {
+data class SharedFilesRoute(val screen: Screen?, val leftOut: Int)
+
+/** Where files shared to the app should open ([SharedFilesRoute.screen] is null when none is a PDF or an image). */
+fun routeForSharedFiles(files: List<Pair<String, String?>>): SharedFilesRoute {
     val images = files.filter { it.second?.startsWith("image/") == true }.map { it.first }
     val pdfs = files.filter { it.second == "application/pdf" }.map { it.first }
-    return when {
+    val screen = when {
         pdfs.size == 1 && images.isEmpty() -> Screen.Viewer(uri = pdfs.single())
         pdfs.size > 1 -> Screen.MergeShared(uris = pdfs)
         images.isNotEmpty() -> Screen.ConvertShared(uris = images)
-        pdfs.size == 1 -> Screen.Viewer(uri = pdfs.single())
         else -> null
     }
+    val used = when (screen) {
+        is Screen.Viewer -> 1
+        is Screen.MergeShared -> pdfs.size
+        is Screen.ConvertShared -> images.size
+        else -> 0
+    }
+    return SharedFilesRoute(screen, files.size - used)
 }

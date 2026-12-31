@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -42,7 +41,6 @@ data class MergeFileItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MergeScreen(
-    preSelectedUris: List<String> = emptyList(),
     onNavigateBack: () -> Unit,
     onMergeComplete: (String) -> Unit,
     onNavigateToPremium: () -> Unit = {},
@@ -65,16 +63,6 @@ fun MergeScreen(
             val size = FileUtils.getFileSize(context, uri)
             viewModel.addFile(MergeFileItem(uri, name, size))
         }
-    }
-
-    var preSelectionApplied by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (!preSelectionApplied) {
-            preSelectedUris.map(Uri::parse).forEach { uri ->
-                viewModel.addFile(MergeFileItem(uri, FileUtils.getFileName(context, uri), FileUtils.getFileSize(context, uri)))
-            }
-        }
-        preSelectionApplied = true
     }
 
     val listState = rememberLazyListState()

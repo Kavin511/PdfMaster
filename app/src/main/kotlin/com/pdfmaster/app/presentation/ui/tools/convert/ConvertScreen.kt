@@ -11,7 +11,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -26,7 +25,6 @@ import com.pdfmaster.app.util.FileUtils
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ConvertScreen(
-    preSelectedUris: List<String> = emptyList(),
     onNavigateBack: () -> Unit,
     onConvertComplete: (String) -> Unit,
     onNavigateToPremium: () -> Unit = {},
@@ -40,14 +38,6 @@ fun ConvertScreen(
     val imagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris -> viewModel.addImages(uris) }
-
-    var preSelectionApplied by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (!preSelectionApplied && preSelectedUris.isNotEmpty()) {
-            viewModel.setImages(preSelectedUris.map(Uri::parse))
-        }
-        preSelectionApplied = true
-    }
 
     PremiumGateDialog(
         prompt = uiState.premiumPrompt,
