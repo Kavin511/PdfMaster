@@ -62,8 +62,9 @@ class HomeViewModel @Inject constructor(
     private fun loadFiles() {
         // Load all files
         viewModelScope.launch {
-            pdfDao.getAllDocuments().collect { entities ->
-                val documents = entities.map { it.toPdfDocument() }
+            combine(pdfDao.getAllDocuments(), pdfDao.getRecentFiles(50)) { documents, recents ->
+                withOpenedFiles(documents.map { it.toPdfDocument() }, recents.map { it.toPdfDocument() })
+            }.collect { documents ->
                 val sorted = sortDocuments(documents, _uiState.value.sortOrder)
                 _uiState.update { it.copy(allFiles = sorted, isLoading = false) }
             }
@@ -260,4 +261,9 @@ class HomeViewModel @Inject constructor(
             thumbnailPath = thumbnailPath
         )
     }
+}
+
+internal fun withOpenedFiles(documents: List<PdfDocument>, opened: List<PdfDocument>): List<PdfDocument> {
+    val known = documents.mapTo(HashSet()) { it.uri }
+    return documents + opened.filter { known.add(it.uri) }
 }

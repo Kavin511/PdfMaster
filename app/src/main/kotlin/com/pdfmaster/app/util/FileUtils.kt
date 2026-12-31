@@ -15,6 +15,42 @@ import java.util.*
 
 object FileUtils {
 
+    private const val OPENED_COPIES_DIR = "opened"
+    private const val MAX_OPENED_COPY_BYTES = 50L * 1024 * 1024
+
+    fun stableUriForRecent(context: Context, uri: Uri): Uri {
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT) return uri
+        val resolver = context.contentResolver
+        if (resolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }) return uri
+        val persisted = runCatching {
+            resolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }.isSuccess
+        if (persisted) return uri
+        return try {
+            if (getFileSize(context, uri) > MAX_OPENED_COPY_BYTES) return uri
+            val dir = File(context.noBackupFilesDir, OPENED_COPIES_DIR).apply { mkdirs() }
+            val copy = File(dir, "${Integer.toHexString(uri.toString().hashCode())}.pdf")
+            val tmp = File(dir, copy.name + ".tmp")
+            resolver.openInputStream(uri)?.use { input ->
+                tmp.outputStream().use { output -> input.copyTo(output) }
+            } ?: return uri
+            if (!tmp.renameTo(copy)) {
+                tmp.delete()
+                return uri
+            }
+            Uri.fromFile(copy)
+        } catch (e: Exception) {
+            uri
+        }
+    }
+
+    fun deleteUnusedOpenedCopies(context: Context, keptUris: Collection<String>) {
+        val dir = File(context.noBackupFilesDir, OPENED_COPIES_DIR)
+        dir.listFiles()?.forEach { file ->
+            if (Uri.fromFile(file).toString() !in keptUris) file.delete()
+        }
+    }
+
     fun getFileName(context: Context, uri: Uri): String {
         var name = "document.pdf"
 

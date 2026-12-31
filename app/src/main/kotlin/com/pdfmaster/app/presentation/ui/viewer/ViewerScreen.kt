@@ -18,6 +18,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,9 +62,20 @@ fun ViewerScreen(
     var showSearchBar by remember { mutableStateOf(false) }
     var showPageSlider by remember { mutableStateOf(false) }
 
+    var openedUri by remember(uri) { mutableStateOf(Uri.parse(uri)) }
+    var openedTitle by remember(uri) { mutableStateOf(title) }
+    val reopenLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { picked: Uri? ->
+        picked?.let {
+            openedUri = it
+            openedTitle = null
+        }
+    }
+
     // Load PDF on first composition
-    LaunchedEffect(uri) {
-        viewModel.loadPdf(context, Uri.parse(uri), title)
+    LaunchedEffect(openedUri) {
+        viewModel.loadPdf(context, openedUri, openedTitle)
     }
 
     // Track current visible page
@@ -100,10 +113,10 @@ fun ViewerScreen(
                     currentPage = uiState.currentPage + 1,
                     totalPages = uiState.pageCount,
                     onPageClick = { showPageSlider = true },
-                    onEditClick = { onNavigateToEditor(uri) },
-                    onAnnotateClick = { onNavigateToAnnotate(uri) },
-                    onSignClick = { onNavigateToSign(uri) },
-                    onPagesClick = { onNavigateToPageManager(uri) }
+                    onEditClick = { onNavigateToEditor(openedUri.toString()) },
+                    onAnnotateClick = { onNavigateToAnnotate(openedUri.toString()) },
+                    onSignClick = { onNavigateToSign(openedUri.toString()) },
+                    onPagesClick = { onNavigateToPageManager(openedUri.toString()) }
                 )
             }
         }
@@ -126,13 +139,16 @@ fun ViewerScreen(
                 uiState.error != null -> {
                     ErrorState(
                         message = uiState.error!!,
-                        onRetry = { viewModel.loadPdf(context, Uri.parse(uri), title) }
+                        onRetry = { viewModel.loadPdf(context, openedUri, openedTitle) },
+                        onFindFile = if (uiState.accessLost) {
+                            { reopenLauncher.launch(arrayOf("application/pdf")) }
+                        } else null
                     )
                 }
                 uiState.isPasswordProtected && !uiState.isUnlocked -> {
                     PasswordPrompt(
                         onSubmit = { password ->
-                            viewModel.unlockPdf(context, Uri.parse(uri), password)
+                            viewModel.unlockPdf(context, openedUri, password)
                         },
                         isError = uiState.passwordError
                     )
@@ -506,7 +522,8 @@ private fun LoadingState() {
 @Composable
 private fun ErrorState(
     message: String,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onFindFile: (() -> Unit)? = null
 ) {
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -529,8 +546,18 @@ private fun ErrorState(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(24.dp))
-            Button(onClick = onRetry) {
-                Text("Retry")
+            if (onFindFile != null) {
+                Button(onClick = onFindFile) {
+                    Text("Find the file")
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(onClick = onRetry) {
+                    Text("Retry")
+                }
+            } else {
+                Button(onClick = onRetry) {
+                    Text("Retry")
+                }
             }
         }
     }
