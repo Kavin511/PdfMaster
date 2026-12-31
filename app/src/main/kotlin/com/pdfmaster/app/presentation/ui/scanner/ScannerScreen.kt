@@ -1,6 +1,6 @@
 package com.pdfmaster.app.presentation.ui.scanner
 
-import android.Manifest
+import android.content.IntentSender
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,13 +27,30 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.isGranted
-import com.google.accompanist.permissions.rememberPermissionState
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.pdfmaster.app.presentation.theme.*
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeout
+import androidx.lifecycle.withResumed
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+private const val SCANNER_START_TIMEOUT_MS = 10_000L
+private const val SCANNER_AUTO_RETRIES = 2
+private const val SCANNER_RETRY_DELAY_MS = 3_000L
+
+private suspend fun startScanIntent(
+    scanner: com.google.mlkit.vision.documentscanner.GmsDocumentScanner,
+    activity: android.app.Activity
+): IntentSender = suspendCancellableCoroutine { cont ->
+    scanner.getStartScanIntent(activity)
+        .addOnSuccessListener { if (cont.isActive) cont.resume(it) }
+        .addOnFailureListener { if (cont.isActive) cont.resumeWithException(it) }
+}
 
 /** Walks the ContextWrapper chain to find the hosting Activity (LocalContext may be wrapped). */
 private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
@@ -42,17 +59,26 @@ private tailrec fun android.content.Context.findActivity(): android.app.Activity
     else -> null
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalPermissionsApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScannerScreen(
     onNavigateBack: () -> Unit,
     onScanComplete: (String) -> Unit,
+    onNavigateToConvert: () -> Unit,
     viewModel: ScannerViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val cameraPermission = rememberPermissionState(Manifest.permission.CAMERA)
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var startRequest by remember { mutableIntStateOf(0) }
+    var startFailed by remember { mutableStateOf(false) }
+    var awaitingResult by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
+    val leave: (() -> Unit) -> Unit = { navigate ->
+        leaving = true
+        navigate()
+    }
 
     // ML Kit Document Scanner
     val scannerOptions = remember {
@@ -72,32 +98,46 @@ fun ScannerScreen(
     val scannerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
-            val scanningResult = GmsDocumentScanningResult.fromActivityResultIntent(result.data)
-            scanningResult?.pdf?.let { pdf ->
-                viewModel.onScanComplete(context, pdf.uri)
-                onScanComplete(pdf.uri.toString())
-            }
+        awaitingResult = false
+        val pdf = if (result.resultCode == android.app.Activity.RESULT_OK) {
+            GmsDocumentScanningResult.fromActivityResultIntent(result.data)?.pdf
+        } else null
+        if (pdf != null) {
+            viewModel.onScanComplete(context, pdf.uri)
+            onScanComplete(pdf.uri.toString())
+        } else {
+            leave(onNavigateBack)
         }
     }
 
-    // Launch scanner when screen opens (re-keyed on permission so granting it triggers a retry)
-    LaunchedEffect(cameraPermission.status.isGranted) {
-        if (cameraPermission.status.isGranted) {
-            val activity = context.findActivity()
-            if (activity != null) {
-                scanner.getStartScanIntent(activity)
-                    .addOnSuccessListener { intentSender ->
+    LaunchedEffect(startRequest) {
+        if (awaitingResult) return@LaunchedEffect
+        val activity = context.findActivity()
+        if (activity == null) {
+            startFailed = true
+            return@LaunchedEffect
+        }
+        startFailed = false
+        for (attempt in 0..SCANNER_AUTO_RETRIES) {
+            try {
+                val intentSender = withTimeout(SCANNER_START_TIMEOUT_MS) { startScanIntent(scanner, activity) }
+                lifecycle.withResumed {
+                    if (!leaving) {
+                        awaitingResult = true
                         scannerLauncher.launch(
                             androidx.activity.result.IntentSenderRequest.Builder(intentSender).build()
                         )
                     }
-                    .addOnFailureListener {
-                        // Handle failure
-                    }
+                }
+                return@LaunchedEffect
+            } catch (e: TimeoutCancellationException) {
+                startFailed = true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                startFailed = true
             }
-        } else {
-            cameraPermission.launchPermissionRequest()
+            if (attempt < SCANNER_AUTO_RETRIES) delay(SCANNER_RETRY_DELAY_MS)
         }
     }
 
@@ -106,7 +146,7 @@ fun ScannerScreen(
             TopAppBar(
                 title = { Text("Scan Document") },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                    IconButton(onClick = { leave(onNavigateBack) }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 }
@@ -119,9 +159,10 @@ fun ScannerScreen(
                 .padding(paddingValues),
             contentAlignment = Alignment.Center
         ) {
-            if (!cameraPermission.status.isGranted) {
-                PermissionRequest(
-                    onRequestPermission = { cameraPermission.launchPermissionRequest() }
+            if (startFailed) {
+                ScannerUnavailable(
+                    onRetry = { startRequest++ },
+                    onUseImages = { leave(onNavigateToConvert) }
                 )
             } else {
                 Column(
@@ -135,25 +176,6 @@ fun ScannerScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    Button(
-                        onClick = {
-                            context.findActivity()?.let { activity ->
-                                scanner.getStartScanIntent(activity)
-                                    .addOnSuccessListener { intentSender ->
-                                        scannerLauncher.launch(
-                                            androidx.activity.result.IntentSenderRequest.Builder(intentSender).build()
-                                        )
-                                    }
-                            }
-                        }
-                    ) {
-                        Icon(Icons.Outlined.CameraAlt, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Open Scanner")
-                    }
                 }
             }
         }
@@ -161,8 +183,9 @@ fun ScannerScreen(
 }
 
 @Composable
-private fun PermissionRequest(
-    onRequestPermission: () -> Unit
+private fun ScannerUnavailable(
+    onRetry: () -> Unit,
+    onUseImages: () -> Unit
 ) {
     Column(
         modifier = Modifier.padding(32.dp),
@@ -186,7 +209,7 @@ private fun PermissionRequest(
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            text = "Camera Permission Required",
+            text = "The scanner isn't ready",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold
         )
@@ -194,15 +217,21 @@ private fun PermissionRequest(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "Camera access is needed to scan documents",
+            text = "The scanner is part of Google Play services, which downloads it once and needs an internet connection for that. Try again in a moment. If it still doesn't start, this phone may not support it: you can make a PDF from photos instead.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        Button(onClick = onRequestPermission) {
-            Text("Grant Permission")
+        Button(onClick = onRetry) {
+            Text("Try again")
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        OutlinedButton(onClick = onUseImages) {
+            Text("Images to PDF")
         }
     }
 }
